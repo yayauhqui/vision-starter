@@ -24,3 +24,6 @@ fastlane/test_output
 node_modules/
 
 .DS_Store
+
+# Personal Claude Code memory (not shared)
+CLAUDE.local.md
