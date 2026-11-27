@@ -1,3 +1,10 @@
+## [1.0.1](https://github.com/yayauhqui/vision-starter/compare/v1.0.0...v1.0.1) (2026-11-27)
+
+
+### Bug Fixes
+
+* **ui:** stop result rows overlapping during live updates ([d7a5be3](https://github.com/yayauhqui/vision-starter/commit/d7a5be39863982e46046cf8a18f68e41c91d63a7))
+
 # 1.0.0 (2026-11-27)
 
 

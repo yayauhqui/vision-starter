@@ -11,7 +11,7 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "1.0.0" # managed by semantic-release (scripts/set-version.mjs)
+    MARKETING_VERSION: "1.0.1" # managed by semantic-release (scripts/set-version.mjs)
     CURRENT_PROJECT_VERSION: "1" # overridden in CI with the workflow run number
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: "" # your Apple team ID, for local device builds
