@@ -1,0 +1,22 @@
+# Formatting (trailing commas, wrapping) is owned by SwiftFormat.
+disabled_rules:
+  - trailing_comma
+included:
+  - App
+  - Packages
+excluded:
+  - "**/.build"
+  - DerivedData
+  - build
+opt_in_rules:
+  - empty_count
+  - first_where
+  - sorted_first_last
+  - closure_spacing
+  - unused_optional_binding
+  - modifier_order
+line_length:
+  warning: 140
+  error: 180
+identifier_name:
+  excluded: [id, x, y]

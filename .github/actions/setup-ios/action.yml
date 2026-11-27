@@ -1,0 +1,30 @@
+name: Set up iOS toolchain
+description: Xcode, Ruby/fastlane and XcodeGen
+inputs:
+  xcode-version:
+    description: Xcode version. Pin it (e.g. "26.1") for reproducible builds and bump it deliberately.
+    default: latest-stable
+runs:
+  using: composite
+  steps:
+    - uses: maxim-lobanov/setup-xcode@v1
+      with:
+        xcode-version: ${{ inputs.xcode-version }}
+
+    - uses: ruby/setup-ruby@v1
+      with:
+        bundler-cache: true
+
+    - name: Install XcodeGen
+      shell: bash
+      env:
+        # renovate: datasource=github-releases depName=yonaskolb/XcodeGen
+        XCODEGEN_VERSION: "2.49.0"
+      run: |
+        dir="$RUNNER_TEMP/xcodegen-$XCODEGEN_VERSION"
+        mkdir -p "$dir"
+        curl -fsSL "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip" -o "$dir/xcodegen.zip"
+        unzip -q "$dir/xcodegen.zip" -d "$dir"
+        bin="$(find "$dir" -type f -name xcodegen -perm -u+x | head -n 1)"
+        test -n "$bin" || { echo "xcodegen binary not found in archive"; exit 1; }
+        echo "$(dirname "$bin")" >> "$GITHUB_PATH"

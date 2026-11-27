@@ -1,0 +1,5 @@
+Point your camera at anything and Vision Starter tells you what it sees, in real time.
+
+• Live recognition with the camera
+• Classify photos from your library
+• 100% on-device: your images never leave your iPhone

@@ -1,0 +1,1 @@
+camera,vision,recognize,identify,object,AI,machine learning,photo

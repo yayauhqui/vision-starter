@@ -1,0 +1,3 @@
+Point the camera at everyday objects (a cup, a keyboard, a plant) to see live labels.
+You can also tap "Pick photo" to classify an image from the photo library.
+All processing happens on-device; no account is required.

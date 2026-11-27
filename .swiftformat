@@ -1,0 +1,8 @@
+--swiftversion 5.10
+--indent 4
+--maxwidth 140
+--wraparguments before-first
+--wrapcollections before-first
+--exclude **/.build,DerivedData,build,*.xcodeproj
+# Allow idiomatic one-line bodies: `var id: String { identifier }`, `if x { return }`
+--disable wrapPropertyBodies,wrapIfStatementBodies

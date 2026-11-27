@@ -1,0 +1,42 @@
+name: Submit to App Store
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to submit (e.g. 1.2.0). Its build must already be on TestFlight.
+        required: true
+      build_number:
+        description: Build number (leave empty for the latest build of that version)
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest # submission is API-only, no Xcode needed
+    environment: app-store # add required reviewers in Settings → Environments
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Validate version
+        run: '[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid version: $VERSION"; exit 1; }'
+      - uses: actions/checkout@v7
+        with:
+          ref: v${{ inputs.version }}
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - name: Fetch release notes
+        run: gh release view "v$VERSION" --json body --jq .body > "$RUNNER_TEMP/release-notes.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: bundle exec fastlane release
+        env:
+          APP_VERSION: ${{ inputs.version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          RELEASE_NOTES_FILE: ${{ runner.temp }}/release-notes.md
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}

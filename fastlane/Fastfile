@@ -1,0 +1,114 @@
+require "json"
+require_relative "helpers/release_notes"
+
+default_platform(:ios)
+
+PROJECT = "VisionStarter.xcodeproj".freeze
+SCHEME = "VisionStarter".freeze
+TARGET = "VisionStarter".freeze
+
+platform :ios do
+  desc "Generate the Xcode project from project.yml"
+  lane :generate do
+    sh("cd .. && xcodegen generate")
+  end
+
+  desc "Run unit tests and check the app compiles"
+  lane :test do
+    generate
+    destination = simulator_destination
+    sh("cd ../Packages/AppFeature && set -o pipefail && " \
+       "xcodebuild test -scheme AppFeature -destination '#{destination}' -quiet")
+    sh("cd .. && xcodebuild build -project #{PROJECT} -scheme #{SCHEME} " \
+       "-destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet")
+  end
+
+  desc "Create/refresh signing certificates and profiles (run once, locally)"
+  lane :sync_signing do
+    asc_api_key
+    match(type: "development", readonly: false)
+    match(type: "appstore", readonly: false)
+  end
+
+  desc "Build, sign and upload to TestFlight"
+  lane :beta do
+    asc_api_key
+    build_number = ENV.fetch("BUILD_NUMBER") { latest_testflight_build_number + 1 }
+
+    generate
+    setup_ci if ENV["CI"]
+    match(type: "appstore", readonly: true)
+
+    app_id = CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)
+    update_code_signing_settings(
+      path: PROJECT,
+      targets: [TARGET],
+      use_automatic_signing: false,
+      team_id: ENV.fetch("APPLE_TEAM_ID"),
+      code_sign_identity: "Apple Distribution",
+      profile_name: lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING][app_id]
+    )
+
+    build_app(
+      project: PROJECT,
+      scheme: SCHEME,
+      configuration: "Release",
+      export_method: "app-store",
+      output_directory: "build",
+      xcargs: "CURRENT_PROJECT_VERSION=#{build_number}"
+    )
+
+    upload_to_testflight(skip_waiting_for_build_processing: true)
+  end
+
+  desc "Submit a build that is already on TestFlight to App Store review"
+  lane :release do |options|
+    version = options[:version] || ENV["APP_VERSION"]
+    UI.user_error!("Pass version:1.2.3 or set APP_VERSION") if version.to_s.empty?
+    build_number = options[:build_number] || ENV["BUILD_NUMBER"]
+    build_number = nil if build_number.to_s.empty? # nil → latest build of that version
+
+    asc_api_key
+
+    notes_file = ENV["RELEASE_NOTES_FILE"]
+    if notes_file && File.exist?(notes_file)
+      File.write(File.join(__dir__, "metadata/en-US/release_notes.txt"),
+                 ReleaseNotes.plain_text(File.read(notes_file)))
+    end
+
+    upload_to_app_store(
+      app_version: version,
+      build_number: build_number,
+      skip_binary_upload: true,
+      skip_screenshots: true, # set to false once fastlane/screenshots is populated
+      submit_for_review: true,
+      automatic_release: false,
+      phased_release: true,
+      force: true,
+      precheck_include_in_app_purchases: false,
+      submission_information: { add_id_info_uses_idfa: false }
+    )
+  end
+
+  private_lane :asc_api_key do
+    app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_content: ENV.fetch("ASC_KEY_P8"),
+      is_key_content_base64: ENV["ASC_KEY_P8"].to_s.strip !~ /\A-----BEGIN/
+    )
+  end
+end
+
+# Picks an available iPhone simulator on the newest installed iOS runtime,
+# so CI doesn't break when Apple renames devices in a new Xcode.
+def simulator_destination
+  devices = JSON.parse(sh("xcrun simctl list devices available --json", log: false))["devices"]
+  runtime = devices.keys
+                   .select { |key| key.include?("SimRuntime.iOS-") && devices[key].any? }
+                   .max_by { |key| Gem::Version.new(key[/iOS-([\d-]+)/, 1].tr("-", ".")) }
+  UI.user_error!("No iOS simulator runtime installed") unless runtime
+  device = devices[runtime].select { |d| d["name"].start_with?("iPhone") }.last
+  UI.user_error!("No iPhone simulator for #{runtime}") unless device
+  "platform=iOS Simulator,id=#{device['udid']}"
+end

@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_call: # reused by release.yml before releasing
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # renovate: datasource=docker depName=ghcr.io/realm/swiftlint
+  SWIFTLINT_VERSION: "0.65.1"
+  # renovate: datasource=docker depName=ghcr.io/nicklockwood/swiftformat
+  SWIFTFORMAT_VERSION: "0.64.7"
+
+jobs:
+  commitlint:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx commitlint --from "$BASE" --to "$HEAD" --verbose
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+
+  # Linting runs on cheap Linux runners; macOS minutes are only spent if it passes.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: SwiftLint
+        run: >
+          docker run --rm -v "$PWD:/work" -w /work --entrypoint swiftlint
+          "ghcr.io/realm/swiftlint:$SWIFTLINT_VERSION"
+          lint --strict --reporter github-actions-logging
+      - name: SwiftFormat
+        run: >
+          docker run --rm -v "$PWD:/work" -w /work --entrypoint swiftformat
+          "ghcr.io/nicklockwood/swiftformat:$SWIFTFORMAT_VERSION"
+          --lint .
+
+  test:
+    needs: lint
+    runs-on: macos-latest # pin (e.g. macos-26) together with the Xcode version
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-ios
+      - run: bundle exec fastlane test

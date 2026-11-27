@@ -1,0 +1,44 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":semanticCommits"],
+  "schedule": ["before 6am on monday"],
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "description": "Tooling never ships to users, so it never triggers an app release",
+      "matchManagers": ["npm", "bundler", "github-actions", "custom.regex"],
+      "semanticCommitType": "chore"
+    },
+    {
+      "description": "Swift packages ship inside the app: fix(deps) → patch release",
+      "matchManagers": ["swift"],
+      "semanticCommitType": "fix",
+      "groupName": "swift packages"
+    },
+    {
+      "matchManagers": ["swift"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    { "matchManagers": ["bundler"], "groupName": "fastlane" },
+    { "matchManagers": ["npm"], "groupName": "release tooling" },
+    { "matchManagers": ["github-actions"], "groupName": "github actions" },
+    { "matchManagers": ["custom.regex"], "groupName": "swift tooling" },
+    {
+      "description": "Automerge tooling updates once CI is green; app dependencies get a human review",
+      "matchManagers": ["npm", "bundler", "github-actions", "custom.regex"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "automerge": true
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Versions pinned in workflows/actions with a '# renovate:' comment",
+      "managerFilePatterns": ["/^\\.github/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\w+:\\s*\"?(?<currentValue>[^\"\\s]+)\"?"
+      ]
+    }
+  ]
+}

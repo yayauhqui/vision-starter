@@ -1,0 +1,20 @@
+{
+  "name": "vision-starter",
+  "version": "0.0.0-development",
+  "private": true,
+  "description": "Release and commit tooling. The app itself is Swift; see README.md.",
+  "type": "module",
+  "scripts": {
+    "prepare": "husky",
+    "release": "semantic-release"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.2.4",
+    "@commitlint/config-conventional": "^21.2.4",
+    "@semantic-release/changelog": "^7.0.0",
+    "@semantic-release/exec": "^7.1.0",
+    "@semantic-release/git": "^11.0.1",
+    "husky": "^9.1.7",
+    "semantic-release": "^25.0.9"
+  }
+}
