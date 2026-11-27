@@ -5,9 +5,10 @@ An iOS computer vision starter app with a complete delivery pipeline:
 versioned with **semantic-release**, shipped with **fastlane** to **TestFlight** and the
 **App Store**, kept up to date by **Renovate**.
 
-The app shows the live camera feed and classifies what it sees on-device using Apple's
-built-in Vision classifier. You can also pick a photo, which is how it works in the
-simulator and during App Review.
+The app shows the live camera feed and draws **bounding boxes** around the objects it finds,
+entirely on-device: Vision's objectness saliency finds regions that stand out, and Apple's
+built-in classifier labels each region. You can also pick a photo, which is how it works
+in the simulator and during App Review.
 
 ## Repository layout
 
@@ -129,7 +130,9 @@ Never add packages through Xcode's *Add Package Dependencies* menu. Renovate can
 dependencies stored inside the Xcode project.
 
 ## Next steps
-- Replace `VNClassifyImageRequest` with `VNCoreMLRequest` and your own model (Create ML or PyTorch → coremltools).
+- Replace `SaliencyObjectDetector` with a Core ML object detector (`VNCoreMLRequest` → `VNRecognizedObjectObservation`)
+  for named classes and tighter boxes: train one in Create ML, or convert a permissively licensed model with coremltools.
+  `BoxGeometry` and the overlay already handle drawing any normalized Vision box.
 - Generate screenshots automatically with `fastlane snapshot` and UI tests, then set
   `skip_screenshots: false` in the `release` lane.
 - Switch `swiftLanguageModes` to `.v6` once the strict-concurrency warnings are fixed.

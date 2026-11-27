@@ -1,3 +1,5 @@
+import CoreGraphics
+import CoreVideo
 import ImageIO
 import Observation
 import UIKit
@@ -13,20 +15,22 @@ public final class CameraViewModel {
     }
 
     public private(set) var status: Status = .idle
-    public private(set) var results: [Classification] = []
+    public private(set) var objects: [DetectedObject] = []
+    /// Upright size of the image the boxes refer to (needed to map them onto the screen).
+    public private(set) var imageSize: CGSize = .zero
     public private(set) var selectedImage: UIImage?
     public private(set) var errorMessage: String?
 
     public let camera: CameraService
-    private let classifier: any ImageClassifying
+    private let detector: any ObjectDetecting
     private let throttle = FrameThrottle(interval: 0.25)
 
     public init(
         camera: CameraService = CameraService(),
-        classifier: any ImageClassifying = VisionImageClassifier()
+        detector: any ObjectDetecting = SaliencyObjectDetector()
     ) {
         self.camera = camera
-        self.classifier = classifier
+        self.detector = detector
     }
 
     public func start() async {
@@ -38,13 +42,18 @@ public final class CameraViewModel {
                 status = .denied
                 return
             }
-            let classifier = classifier
+            let detector = detector
             let throttle = throttle
             camera.onFrame = { [weak self] buffer in
                 guard throttle.shouldProcess() else { return }
-                // Back camera buffers are landscape; the app is portrait-only.
-                let items = (try? classifier.classify(pixelBuffer: buffer, orientation: .right)) ?? []
-                Task { @MainActor in self?.results = items }
+                // Back camera buffers are landscape; `.right` makes them upright for the
+                // portrait UI, so the upright size is the buffer's size with sides swapped.
+                let size = CGSize(width: CVPixelBufferGetHeight(buffer), height: CVPixelBufferGetWidth(buffer))
+                let found = (try? detector.detect(pixelBuffer: buffer, orientation: .right)) ?? []
+                Task { @MainActor in
+                    self?.imageSize = size
+                    self?.objects = found
+                }
             }
             camera.start()
             status = .running
@@ -56,29 +65,30 @@ public final class CameraViewModel {
         if status == .running { status = .idle }
     }
 
-    public func classify(image: UIImage) async {
+    public func analyze(image: UIImage) async {
         stop()
         selectedImage = image
+        imageSize = image.size // already accounts for EXIF orientation
         guard let cgImage = image.cgImage else {
-            results = []
+            objects = []
             return
         }
         let orientation = CGImagePropertyOrientation(image.imageOrientation)
-        let classifier = classifier
+        let detector = detector
         do {
-            results = try await Task.detached(priority: .userInitiated) {
-                try classifier.classify(cgImage: cgImage, orientation: orientation)
+            objects = try await Task.detached(priority: .userInitiated) {
+                try detector.detect(cgImage: cgImage, orientation: orientation)
             }.value
             errorMessage = nil
         } catch {
-            results = []
+            objects = []
             errorMessage = error.localizedDescription
         }
     }
 
     public func clearPhoto() async {
         selectedImage = nil
-        results = []
+        objects = []
         errorMessage = nil
         await start()
     }

@@ -12,8 +12,15 @@ public struct ContentView: View {
     public var body: some View {
         ZStack(alignment: .bottom) {
             background
+                .overlay {
+                    BoxesOverlay(
+                        objects: model.objects,
+                        imageSize: model.imageSize,
+                        contentMode: model.selectedImage == nil ? .fill : .fit
+                    )
+                }
                 .ignoresSafeArea()
-            ResultsPanel(results: model.results, errorMessage: model.errorMessage)
+            ObjectsPanel(objects: model.objects, errorMessage: model.errorMessage)
                 .padding()
         }
         .overlay(alignment: .topTrailing) { toolbar.padding() }
@@ -54,7 +61,7 @@ public struct ContentView: View {
                 ContentUnavailableView(
                     "Camera unavailable",
                     systemImage: "camera.slash",
-                    description: Text("Pick a photo to classify it.")
+                    description: Text("Pick a photo to find objects in it.")
                 )
             }
         }
@@ -83,40 +90,86 @@ public struct ContentView: View {
             let data = try? await item.loadTransferable(type: Data.self),
             let image = UIImage(data: data)
         else { return }
-        await model.classify(image: image)
+        await model.analyze(image: image)
     }
 }
 
-private struct ResultsPanel: View {
-    let results: [Classification]
+enum BoxPalette {
+    static let colors: [Color] = [.yellow, .green, .cyan, .pink, .orange]
+
+    static func color(for index: Int) -> Color {
+        colors[abs(index) % colors.count]
+    }
+}
+
+private func confidenceText(_ object: DetectedObject) -> String {
+    guard let confidence = object.classification?.confidence else { return object.title }
+    return "\(object.title) \(Int((confidence * 100).rounded()))%"
+}
+
+private struct BoxesOverlay: View {
+    let objects: [DetectedObject]
+    let imageSize: CGSize
+    let contentMode: BoxGeometry.ContentMode
+
+    var body: some View {
+        GeometryReader { proxy in
+            ForEach(objects) { object in
+                let rect = BoxGeometry.viewRect(
+                    for: object.boundingBox,
+                    imageSize: imageSize,
+                    viewSize: proxy.size,
+                    contentMode: contentMode
+                )
+                let color = BoxPalette.color(for: object.id)
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(color, lineWidth: 3)
+                    .overlay(alignment: .topLeading) {
+                        Text(confidenceText(object))
+                            .font(.caption.bold())
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(color, in: Capsule())
+                            .padding(6)
+                    }
+                    .frame(width: rect.width, height: rect.height)
+                    .position(x: rect.midX, y: rect.midY)
+            }
+        }
+        .allowsHitTesting(false)
+        .animation(.easeOut(duration: 0.2), value: objects)
+    }
+}
+
+private struct ObjectsPanel: View {
+    let objects: [DetectedObject]
     let errorMessage: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(.red)
-            } else if results.isEmpty {
-                Text("Point the camera at something…").foregroundStyle(.secondary)
+            } else if objects.isEmpty {
+                Text("Looking for objects…").foregroundStyle(.secondary)
             } else {
-                // Rows are keyed by position, not by label: results change several
-                // times per second, and keying by label would fade rows in and out
-                // on top of each other. Labels swap instantly; values animate.
-                ForEach(Array(results.enumerated()), id: \.offset) { _, result in
+                ForEach(objects) { object in
                     HStack {
-                        Text(result.label)
-                            .contentTransition(.identity)
+                        Circle()
+                            .fill(BoxPalette.color(for: object.id))
+                            .frame(width: 12, height: 12)
+                        Text(object.title)
                         Spacer()
-                        Text(result.confidence, format: .percent.precision(.fractionLength(0)))
-                            .monospacedDigit()
-                            .contentTransition(.numericText(value: Double(result.confidence)))
+                        if let confidence = object.classification?.confidence {
+                            Text(confidence, format: .percent.precision(.fractionLength(0)))
+                                .monospacedDigit()
+                        }
                     }
-                    ProgressView(value: Double(result.confidence))
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-        .animation(.easeOut(duration: 0.2), value: results)
     }
 }
