@@ -74,7 +74,7 @@ approved       → release manually or by phased rollout in App Store Connect
 ## One-time setup checklist
 
 ### 1. Make it yours
-- [ ] Replace `com.example.visionstarter` in `project.yml`, `fastlane/Appfile` and `fastlane/Matchfile`
+- [x] Bundle ID set to `com.yayauhqui.visionstarter` (`project.yml`, `fastlane/Appfile`, `fastlane/Matchfile`)
       (or set the `APP_IDENTIFIER` environment variable for fastlane).
 - [ ] Set `DEVELOPMENT_TEAM` in `project.yml` so you can run on your own device.
 - [ ] Add a 1024×1024 PNG app icon to `App/Assets.xcassets/AppIcon.appiconset/` and reference it

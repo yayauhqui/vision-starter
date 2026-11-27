@@ -1,2 +1,2 @@
-app_identifier(ENV.fetch("APP_IDENTIFIER", "com.example.visionstarter"))
+app_identifier(ENV.fetch("APP_IDENTIFIER", "com.yayauhqui.visionstarter"))
 team_id(ENV["APPLE_TEAM_ID"]) if ENV["APPLE_TEAM_ID"]
