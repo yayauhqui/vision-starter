@@ -1,3 +1,10 @@
+# [1.1.0](https://github.com/yayauhqui/vision-starter/compare/v1.0.1...v1.1.0) (2026-11-27)
+
+
+### Features
+
+* draw bounding boxes around detected objects ([f1e4faa](https://github.com/yayauhqui/vision-starter/commit/f1e4faad5428c392da9ad570dd3ad53c84ecda7c))
+
 ## [1.0.1](https://github.com/yayauhqui/vision-starter/compare/v1.0.0...v1.0.1) (2026-11-27)
 
 
