@@ -98,12 +98,17 @@ private struct ResultsPanel: View {
             } else if results.isEmpty {
                 Text("Point the camera at something…").foregroundStyle(.secondary)
             } else {
-                ForEach(results) { result in
+                // Rows are keyed by position, not by label: results change several
+                // times per second, and keying by label would fade rows in and out
+                // on top of each other. Labels swap instantly; values animate.
+                ForEach(Array(results.enumerated()), id: \.offset) { _, result in
                     HStack {
                         Text(result.label)
+                            .contentTransition(.identity)
                         Spacer()
                         Text(result.confidence, format: .percent.precision(.fractionLength(0)))
                             .monospacedDigit()
+                            .contentTransition(.numericText(value: Double(result.confidence)))
                     }
                     ProgressView(value: Double(result.confidence))
                 }
@@ -112,6 +117,6 @@ private struct ResultsPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-        .animation(.default, value: results)
+        .animation(.easeOut(duration: 0.2), value: results)
     }
 }
